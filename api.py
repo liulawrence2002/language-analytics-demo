@@ -17,8 +17,11 @@ from PIL import Image, UnidentifiedImageError
 from transformers import (
     AutoImageProcessor,
     AutoModelForCausalLM,
+    AutoModelForMaskedLM,
     AutoModelForObjectDetection,
+    AutoModelForSequenceClassification,
     AutoProcessor,
+    AutoTokenizer,
     pipeline,
 )
 
@@ -310,30 +313,51 @@ def _load_runtime_resources(spec: ModelSpec) -> Any:
         return {"model": model, "processor": processor}
 
     if spec.id == GRAMMAR_MODEL_KEY:
+        tokenizer = AutoTokenizer.from_pretrained(
+            spec.repo_id,
+            local_files_only=local_files_only,
+        )
+        model = AutoModelForSequenceClassification.from_pretrained(
+            spec.repo_id,
+            local_files_only=local_files_only,
+        )
         return pipeline(
             "text-classification",
-            model=spec.repo_id,
-            tokenizer=spec.repo_id,
+            model=model,
+            tokenizer=tokenizer,
             device=pipeline_device,
-            local_files_only=local_files_only,
         )
 
     if spec.id == XLMR_MODEL_KEY:
+        tokenizer = AutoTokenizer.from_pretrained(
+            spec.repo_id,
+            local_files_only=local_files_only,
+        )
+        model = AutoModelForMaskedLM.from_pretrained(
+            spec.repo_id,
+            local_files_only=local_files_only,
+        )
         return pipeline(
             "fill-mask",
-            model=spec.repo_id,
-            tokenizer=spec.repo_id,
+            model=model,
+            tokenizer=tokenizer,
             device=pipeline_device,
-            local_files_only=local_files_only,
         )
 
     if spec.id == BART_MODEL_KEY:
+        tokenizer = AutoTokenizer.from_pretrained(
+            spec.repo_id,
+            local_files_only=local_files_only,
+        )
+        model = AutoModelForSequenceClassification.from_pretrained(
+            spec.repo_id,
+            local_files_only=local_files_only,
+        )
         return pipeline(
             "zero-shot-classification",
-            model=spec.repo_id,
-            tokenizer=spec.repo_id,
+            model=model,
+            tokenizer=tokenizer,
             device=pipeline_device,
-            local_files_only=local_files_only,
         )
 
     raise HTTPException(status_code=400, detail=f"Unsupported model: {spec.id}")
@@ -366,7 +390,22 @@ def _with_model_resources(spec: ModelSpec, callback: Callable[[Any], Any]) -> An
 
             _loading_model_id = None
 
-        return callback(_active_resources)
+        MODEL_ERRORS[spec.id] = None
+
+        try:
+            result = callback(_active_resources)
+        except HTTPException as exc:
+            MODEL_ERRORS[spec.id] = str(exc.detail)
+            raise
+        except Exception as exc:
+            MODEL_ERRORS[spec.id] = str(exc)
+            raise HTTPException(
+                status_code=500,
+                detail=f"{spec.label} execution failed: {exc}",
+            ) from exc
+
+        MODEL_ERRORS[spec.id] = None
+        return result
 
 
 def _get_model_runtime_state(spec: ModelSpec) -> dict[str, Any]:
@@ -375,10 +414,10 @@ def _get_model_runtime_state(spec: ModelSpec) -> dict[str, Any]:
 
     if spec.id == _loading_model_id:
         state = "loading"
-    elif spec.id == _active_model_id and _active_resources is not None:
-        state = "ready"
     elif error:
         state = "error"
+    elif spec.id == _active_model_id and _active_resources is not None:
+        state = "ready"
     elif cached:
         state = "idle"
     else:

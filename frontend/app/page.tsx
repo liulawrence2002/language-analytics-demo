@@ -1,7 +1,7 @@
 import { FLORENCE_CONTENT, MODEL_SPOTLIGHTS } from "./florence-content";
 import LiveDemoStack from "./live-demo-stack";
 
-const DEFAULT_API_BASE_URL = "http://localhost:8001";
+const DEFAULT_API_BASE_URL = "/api/demo";
 
 export default function Page() {
   const apiBaseUrl =

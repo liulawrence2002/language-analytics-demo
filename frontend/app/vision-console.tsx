@@ -187,8 +187,7 @@ export default function VisionConsole({
   const inputId = useId();
   const imgRef = useRef<HTMLImageElement | null>(null);
   const uploadUrlRef = useRef<string | null>(null);
-  const defaultImageCacheKeyRef = useRef(Date.now());
-  const defaultImageUrl = `${joinUrl(apiBase, "/default-image")}?v=${defaultImageCacheKeyRef.current}`;
+  const defaultImageUrl = joinUrl(apiBase, "/default-image");
 
   const [selectedTaskId, setSelectedTaskId] = useState<string>(DEFAULT_TASK);
   const [phraseInput, setPhraseInput] = useState("");

@@ -684,9 +684,7 @@ function DetrDemo({
   const thresholdId = useId();
   const imgRef = useRef<HTMLImageElement | null>(null);
   const uploadUrlRef = useRef<string | null>(null);
-  const defaultImageCacheKeyRef = useRef(Date.now());
-  const defaultImageUrl =
-    `${joinUrl(apiBaseUrl, "/default-image")}?v=${defaultImageCacheKeyRef.current}`;
+  const defaultImageUrl = joinUrl(apiBaseUrl, "/default-image");
 
   const [threshold, setThreshold] = useState(spotlight.thresholdDefault ?? 0.9);
   const [useDefaultImage, setUseDefaultImage] = useState(true);
