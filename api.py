@@ -285,7 +285,11 @@ def _clear_runtime_resources() -> None:
 
 
 def _load_runtime_resources(spec: ModelSpec) -> Any:
-    local_files_only = LOCAL_FILES_ONLY or _is_model_cached(spec.repo_id)
+    # Only force offline loading when explicitly requested. Transformers already
+    # uses the local cache by default, and setting local_files_only=True just
+    # because a snapshot directory exists can prevent missing weights from being
+    # repaired from the Hub when a cache is partial or stale.
+    local_files_only = LOCAL_FILES_ONLY
 
     if spec.id == FLORENCE_MODEL_KEY:
         model = AutoModelForCausalLM.from_pretrained(
@@ -309,6 +313,7 @@ def _load_runtime_resources(spec: ModelSpec) -> Any:
         model = AutoModelForObjectDetection.from_pretrained(
             spec.repo_id,
             local_files_only=local_files_only,
+            use_pretrained_backbone=False,
         ).to(device)
         return {"model": model, "processor": processor}
 

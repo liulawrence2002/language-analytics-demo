@@ -310,12 +310,66 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(second_runtime_by_id[api.GRAMMAR_MODEL_KEY]["state"], "ready")
         self.assertIsNone(second_runtime_by_id[api.GRAMMAR_MODEL_KEY]["error"])
 
-    def test_grammar_loader_uses_local_files_only_only_for_from_pretrained(self) -> None:
+    def test_florence_loader_allows_hub_fetch_when_download_on_demand_enabled(self) -> None:
+        spec = api.MODEL_SPECS_BY_ID[api.FLORENCE_MODEL_KEY]
+        processor = object()
+        raw_model = Mock()
+        moved_model = object()
+        raw_model.to.return_value = moved_model
+
+        with (
+            patch.object(api, "LOCAL_FILES_ONLY", False),
+            patch("api._is_model_cached", return_value=True),
+            patch("api.AutoProcessor.from_pretrained", return_value=processor) as mock_processor,
+            patch("api.AutoModelForCausalLM.from_pretrained", return_value=raw_model) as mock_model,
+        ):
+            runtime = api._load_runtime_resources(spec)
+
+        self.assertEqual(runtime, {"model": moved_model, "processor": processor})
+        mock_model.assert_called_once_with(
+            spec.repo_id,
+            torch_dtype=api.torch_dtype,
+            trust_remote_code=True,
+            local_files_only=False,
+        )
+        mock_processor.assert_called_once_with(
+            spec.repo_id,
+            trust_remote_code=True,
+            local_files_only=False,
+        )
+        raw_model.to.assert_called_once_with(api.device)
+
+    def test_detr_loader_allows_hub_fetch_when_download_on_demand_enabled(self) -> None:
+        spec = api.MODEL_SPECS_BY_ID[api.DETR_MODEL_KEY]
+        processor = object()
+        raw_model = Mock()
+        moved_model = object()
+        raw_model.to.return_value = moved_model
+
+        with (
+            patch.object(api, "LOCAL_FILES_ONLY", False),
+            patch("api._is_model_cached", return_value=True),
+            patch("api.AutoImageProcessor.from_pretrained", return_value=processor) as mock_processor,
+            patch("api.AutoModelForObjectDetection.from_pretrained", return_value=raw_model) as mock_model,
+        ):
+            runtime = api._load_runtime_resources(spec)
+
+        self.assertEqual(runtime, {"model": moved_model, "processor": processor})
+        mock_processor.assert_called_once_with(spec.repo_id, local_files_only=False)
+        mock_model.assert_called_once_with(
+            spec.repo_id,
+            local_files_only=False,
+            use_pretrained_backbone=False,
+        )
+        raw_model.to.assert_called_once_with(api.device)
+
+    def test_grammar_loader_allows_hub_fetch_when_download_on_demand_enabled(self) -> None:
         spec = api.MODEL_SPECS_BY_ID[api.GRAMMAR_MODEL_KEY]
         tokenizer = object()
         model = object()
 
         with (
+            patch.object(api, "LOCAL_FILES_ONLY", False),
             patch("api._is_model_cached", return_value=True),
             patch("api.AutoTokenizer.from_pretrained", return_value=tokenizer) as mock_tokenizer,
             patch(
@@ -327,20 +381,21 @@ class ApiTests(unittest.TestCase):
             runtime = api._load_runtime_resources(spec)
 
         self.assertEqual(runtime, "grammar-runtime")
-        mock_tokenizer.assert_called_once_with(spec.repo_id, local_files_only=True)
-        mock_model.assert_called_once_with(spec.repo_id, local_files_only=True)
+        mock_tokenizer.assert_called_once_with(spec.repo_id, local_files_only=False)
+        mock_model.assert_called_once_with(spec.repo_id, local_files_only=False)
         self.assertEqual(mock_pipeline.call_args.args[0], "text-classification")
         self.assertIs(mock_pipeline.call_args.kwargs["model"], model)
         self.assertIs(mock_pipeline.call_args.kwargs["tokenizer"], tokenizer)
         self.assertEqual(mock_pipeline.call_args.kwargs["device"], api.pipeline_device)
         self.assertNotIn("local_files_only", mock_pipeline.call_args.kwargs)
 
-    def test_xlmr_loader_uses_local_files_only_only_for_from_pretrained(self) -> None:
+    def test_xlmr_loader_allows_hub_fetch_when_download_on_demand_enabled(self) -> None:
         spec = api.MODEL_SPECS_BY_ID[api.XLMR_MODEL_KEY]
         tokenizer = object()
         model = object()
 
         with (
+            patch.object(api, "LOCAL_FILES_ONLY", False),
             patch("api._is_model_cached", return_value=True),
             patch("api.AutoTokenizer.from_pretrained", return_value=tokenizer) as mock_tokenizer,
             patch("api.AutoModelForMaskedLM.from_pretrained", return_value=model) as mock_model,
@@ -349,20 +404,21 @@ class ApiTests(unittest.TestCase):
             runtime = api._load_runtime_resources(spec)
 
         self.assertEqual(runtime, "fill-mask-runtime")
-        mock_tokenizer.assert_called_once_with(spec.repo_id, local_files_only=True)
-        mock_model.assert_called_once_with(spec.repo_id, local_files_only=True)
+        mock_tokenizer.assert_called_once_with(spec.repo_id, local_files_only=False)
+        mock_model.assert_called_once_with(spec.repo_id, local_files_only=False)
         self.assertEqual(mock_pipeline.call_args.args[0], "fill-mask")
         self.assertIs(mock_pipeline.call_args.kwargs["model"], model)
         self.assertIs(mock_pipeline.call_args.kwargs["tokenizer"], tokenizer)
         self.assertEqual(mock_pipeline.call_args.kwargs["device"], api.pipeline_device)
         self.assertNotIn("local_files_only", mock_pipeline.call_args.kwargs)
 
-    def test_bart_loader_uses_local_files_only_only_for_from_pretrained(self) -> None:
+    def test_bart_loader_allows_hub_fetch_when_download_on_demand_enabled(self) -> None:
         spec = api.MODEL_SPECS_BY_ID[api.BART_MODEL_KEY]
         tokenizer = object()
         model = object()
 
         with (
+            patch.object(api, "LOCAL_FILES_ONLY", False),
             patch("api._is_model_cached", return_value=True),
             patch("api.AutoTokenizer.from_pretrained", return_value=tokenizer) as mock_tokenizer,
             patch(
@@ -374,13 +430,33 @@ class ApiTests(unittest.TestCase):
             runtime = api._load_runtime_resources(spec)
 
         self.assertEqual(runtime, "zero-shot-runtime")
-        mock_tokenizer.assert_called_once_with(spec.repo_id, local_files_only=True)
-        mock_model.assert_called_once_with(spec.repo_id, local_files_only=True)
+        mock_tokenizer.assert_called_once_with(spec.repo_id, local_files_only=False)
+        mock_model.assert_called_once_with(spec.repo_id, local_files_only=False)
         self.assertEqual(mock_pipeline.call_args.args[0], "zero-shot-classification")
         self.assertIs(mock_pipeline.call_args.kwargs["model"], model)
         self.assertIs(mock_pipeline.call_args.kwargs["tokenizer"], tokenizer)
         self.assertEqual(mock_pipeline.call_args.kwargs["device"], api.pipeline_device)
         self.assertNotIn("local_files_only", mock_pipeline.call_args.kwargs)
+
+    def test_explicit_offline_mode_still_uses_local_files_only(self) -> None:
+        spec = api.MODEL_SPECS_BY_ID[api.GRAMMAR_MODEL_KEY]
+        tokenizer = object()
+        model = object()
+
+        with (
+            patch.object(api, "LOCAL_FILES_ONLY", True),
+            patch("api.AutoTokenizer.from_pretrained", return_value=tokenizer) as mock_tokenizer,
+            patch(
+                "api.AutoModelForSequenceClassification.from_pretrained",
+                return_value=model,
+            ) as mock_model,
+            patch("api.pipeline", return_value="grammar-runtime"),
+        ):
+            runtime = api._load_runtime_resources(spec)
+
+        self.assertEqual(runtime, "grammar-runtime")
+        mock_tokenizer.assert_called_once_with(spec.repo_id, local_files_only=True)
+        mock_model.assert_called_once_with(spec.repo_id, local_files_only=True)
 
     def test_model_manager_switches_loaded_model(self) -> None:
         specs = [

@@ -441,11 +441,11 @@ export default function VisionConsole({
         </div>
       </div>
 
-      <div className="demo-layout">
-        <aside className="demo-panel">
+      <div className="demo-layout demo-layout-florence">
+        <aside className="demo-panel demo-panel-rail">
           <div className="demo-panel-header">
             <p className="section-kicker">Controls</p>
-            <h4>Image, task, and prompt input</h4>
+            <h4>Image, task, and prompt rail</h4>
           </div>
 
           <div className="demo-panel-body demo-stack">
@@ -483,37 +483,39 @@ export default function VisionConsole({
             <div className="demo-stack">
               <span className="demo-meta-label">Task registry</span>
 
-              {booting ? (
-                <div className="demo-empty-copy">Loading Florence-2 task registry...</div>
-              ) : (
-                tasksByGroup.map((group) => (
-                  <div className="demo-task-group" key={group.group}>
-                    <div className="demo-task-group-header">
-                      <TaskGroupIcon group={group.group} />
-                      <span>{group.group}</span>
-                    </div>
+              <div className="demo-panel-scroll demo-stack">
+                {booting ? (
+                  <div className="demo-empty-copy">Loading Florence-2 task registry...</div>
+                ) : (
+                  tasksByGroup.map((group) => (
+                    <div className="demo-task-group" key={group.group}>
+                      <div className="demo-task-group-header">
+                        <TaskGroupIcon group={group.group} />
+                        <span>{group.group}</span>
+                      </div>
 
-                    <div className="demo-stack demo-task-list">
-                      {group.items.map((task) => (
-                        <button
-                          className="demo-task-button"
-                          data-active={task.id === selectedTask?.id}
-                          key={task.id}
-                          onClick={() => {
-                            setSelectedTaskId(task.id);
-                            setResult(null);
-                            setError(null);
-                          }}
-                          type="button"
-                        >
-                          <strong>{task.label}</strong>
-                          <span>{task.description}</span>
-                        </button>
-                      ))}
+                      <div className="demo-task-list">
+                        {group.items.map((task) => (
+                          <button
+                            className="demo-task-button"
+                            data-active={task.id === selectedTask?.id}
+                            key={task.id}
+                            onClick={() => {
+                              setSelectedTaskId(task.id);
+                              setResult(null);
+                              setError(null);
+                            }}
+                            type="button"
+                          >
+                            <strong>{task.label}</strong>
+                            <span>{task.description}</span>
+                          </button>
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                ))
-              )}
+                  ))
+                )}
+              </div>
             </div>
 
             {selectedTask?.requires_text_input && (
@@ -559,134 +561,147 @@ export default function VisionConsole({
           </div>
         </aside>
 
-        <section className="demo-panel">
-          <div className="demo-panel-header">
-            <p className="section-kicker">Canvas</p>
-            <h4>Preview, overlays, and output geometry</h4>
-          </div>
-
-          <div className="demo-panel-body demo-stack">
-            <div className="demo-prompt-brief">
-              <div>
-                <span className="demo-meta-label">Prompt contract</span>
-                <p>{selectedTask?.prompt_preview ?? "Select a Florence-2 task."}</p>
-              </div>
-              <div>
-                <span className="demo-meta-label">Output shape</span>
-                <p>{selectedTask?.result_shape ?? "Task metadata pending"}</p>
-              </div>
+        <div className="demo-stage-stack">
+          <section className="demo-panel">
+            <div className="demo-panel-header">
+              <p className="section-kicker">Canvas</p>
+              <h4>Preview, overlays, and output geometry</h4>
             </div>
 
-            <div className="demo-canvas-shell">
-              <div className="demo-grid-backdrop" />
+            <div className="demo-panel-body demo-stack">
+              <div className="demo-prompt-brief">
+                <div>
+                  <span className="demo-meta-label">Prompt contract</span>
+                  <p>{selectedTask?.prompt_preview ?? "Select a Florence-2 task."}</p>
+                </div>
+                <div>
+                  <span className="demo-meta-label">Output shape</span>
+                  <p>{selectedTask?.result_shape ?? "Task metadata pending"}</p>
+                </div>
+              </div>
 
-              <div className="demo-image-stage">
-                <div className="demo-image-wrap">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    alt="Florence-2 analysis target"
-                    className="demo-image"
-                    onLoad={onImageLoad}
-                    ref={imgRef}
-                    src={imageUrl}
-                  />
-                  <Overlay naturalSize={naturalSize} result={result} />
+              <div className="demo-canvas-shell">
+                <div className="demo-grid-backdrop" />
+
+                <div className="demo-image-stage">
+                  <div className="demo-image-wrap">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      alt="Florence-2 analysis target"
+                      className="demo-image"
+                      onLoad={onImageLoad}
+                      ref={imgRef}
+                      src={imageUrl}
+                    />
+                    <Overlay naturalSize={naturalSize} result={result} />
+                  </div>
+
+                  {loading && (
+                    <div className="demo-loading-scrim">
+                      <div className="demo-loading-stack">
+                        <div className="demo-loader" />
+                        <p>
+                          Running the selected Florence-2 task on{" "}
+                          {model?.device ?? "runtime"}...
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="demo-summary-metrics">
+                <div className="demo-mini-metric">
+                  <span>Natural</span>
+                  <strong>
+                    {naturalSize.width > 0
+                      ? `${naturalSize.width} x ${naturalSize.height}`
+                      : "Waiting for image"}
+                  </strong>
+                </div>
+                <div className="demo-mini-metric">
+                  <span>Rendered</span>
+                  <strong>
+                    {renderedSize.width > 0
+                      ? `${renderedSize.width} x ${renderedSize.height}`
+                      : "Waiting for stage"}
+                  </strong>
+                </div>
+                <div className="demo-mini-metric">
+                  <span>Overlay mode</span>
+                  <strong>
+                    {result?.result.quad_boxes.length
+                      ? "Quadrilateral OCR"
+                      : result?.result.bboxes.length
+                        ? "Bounding boxes"
+                        : "Text only"}
+                  </strong>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <div className="demo-detail-grid">
+            <aside className="demo-panel">
+              <div className="demo-panel-header">
+                <p className="section-kicker">Inspection</p>
+                <h4>Normalized summary</h4>
+              </div>
+
+              <div className="demo-panel-body demo-stack">
+                <div className="demo-nested-card">
+                  <span className="demo-meta-label">Result summary</span>
+                  <ResultSummary result={result} selectedTask={selectedTask} />
+                </div>
+              </div>
+            </aside>
+
+            <aside className="demo-panel">
+              <div className="demo-panel-header">
+                <p className="section-kicker">Reference</p>
+                <h4>Task brief and raw payload</h4>
+              </div>
+
+              <div className="demo-panel-body demo-stack">
+                <div className="demo-nested-card">
+                  <span className="demo-meta-label">Task brief</span>
+                  <div className="demo-brief-grid">
+                    <span>Token</span>
+                    <code>{selectedTask?.id ?? "Loading"}</code>
+                    <span>Prompt</span>
+                    <code>{selectedTask?.prompt_preview ?? "Waiting for task metadata"}</code>
+                    <span>Output</span>
+                    <span>{selectedTask?.result_shape ?? "Unknown"}</span>
+                  </div>
+
+                  <div className="demo-link-row">
+                    <a
+                      href={catalogSources?.transformers_docs ?? selectedTask?.docs_url ?? "#"}
+                      rel="noreferrer"
+                      target="_blank"
+                    >
+                      Transformers docs
+                    </a>
+                    <a
+                      href={catalogSources?.model_card ?? selectedTask?.model_card_url ?? "#"}
+                      rel="noreferrer"
+                      target="_blank"
+                    >
+                      Model card
+                    </a>
+                  </div>
                 </div>
 
-                {loading && (
-                  <div className="demo-loading-scrim">
-                    <div className="demo-loading-stack">
-                      <div className="demo-loader" />
-                      <p>
-                        Running the selected Florence-2 task on{" "}
-                        {model?.device ?? "runtime"}...
-                      </p>
-                    </div>
-                  </div>
-                )}
+                <div className="demo-nested-card">
+                  <span className="demo-meta-label">Raw payload</span>
+                  <pre className="demo-terminal">
+                    {JSON.stringify(result?.result.raw ?? null, null, 2)}
+                  </pre>
+                </div>
               </div>
-            </div>
-
-            <div className="demo-summary-metrics">
-              <div className="demo-mini-metric">
-                <span>Natural</span>
-                <strong>
-                  {naturalSize.width > 0
-                    ? `${naturalSize.width} x ${naturalSize.height}`
-                    : "Waiting for image"}
-                </strong>
-              </div>
-              <div className="demo-mini-metric">
-                <span>Rendered</span>
-                <strong>
-                  {renderedSize.width > 0
-                    ? `${renderedSize.width} x ${renderedSize.height}`
-                    : "Waiting for stage"}
-                </strong>
-              </div>
-              <div className="demo-mini-metric">
-                <span>Overlay mode</span>
-                <strong>
-                  {result?.result.quad_boxes.length
-                    ? "Quadrilateral OCR"
-                    : result?.result.bboxes.length
-                      ? "Bounding boxes"
-                      : "Text only"}
-                </strong>
-              </div>
-            </div>
+            </aside>
           </div>
-        </section>
-
-        <aside className="demo-panel">
-          <div className="demo-panel-header">
-            <p className="section-kicker">Inspection</p>
-            <h4>Normalized summary and source links</h4>
-          </div>
-
-          <div className="demo-panel-body demo-stack">
-            <div className="demo-nested-card">
-              <span className="demo-meta-label">Result summary</span>
-              <ResultSummary result={result} selectedTask={selectedTask} />
-            </div>
-
-            <div className="demo-nested-card">
-              <span className="demo-meta-label">Task brief</span>
-              <div className="demo-brief-grid">
-                <span>Token</span>
-                <code>{selectedTask?.id ?? "Loading"}</code>
-                <span>Prompt</span>
-                <code>{selectedTask?.prompt_preview ?? "Waiting for task metadata"}</code>
-                <span>Output</span>
-                <span>{selectedTask?.result_shape ?? "Unknown"}</span>
-              </div>
-
-              <div className="demo-link-row">
-                <a
-                  href={catalogSources?.transformers_docs ?? selectedTask?.docs_url ?? "#"}
-                  rel="noreferrer"
-                  target="_blank"
-                >
-                  Transformers docs
-                </a>
-                <a
-                  href={catalogSources?.model_card ?? selectedTask?.model_card_url ?? "#"}
-                  rel="noreferrer"
-                  target="_blank"
-                >
-                  Model card
-                </a>
-              </div>
-            </div>
-
-            <div className="demo-nested-card">
-              <span className="demo-meta-label">Raw payload</span>
-              <pre className="demo-terminal">
-                {JSON.stringify(result?.result.raw ?? null, null, 2)}
-              </pre>
-            </div>
-          </div>
-        </aside>
+        </div>
       </div>
     </div>
   );
